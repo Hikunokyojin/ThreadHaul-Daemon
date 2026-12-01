@@ -67,7 +67,7 @@ jobs:
       - name: Check the .rpm
         run: rpm -qpl build/threadhaul-*.rpm | grep -q /usr/sbin/threadhauld
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-packages
           path: |
