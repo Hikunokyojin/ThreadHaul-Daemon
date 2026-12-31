@@ -779,7 +779,6 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 - **Foreground apps aren't detected.** A background service can't reliably tell which window you're using, so a heavy foreground application can be chosen by auto-protect. Mark such programs **Protected**, or raise `min_process_cpu_percent`.
 - **Thread suspension is a snapshot.** A thread created in the instant after the snapshot isn't suspended in that pass. Resuming always takes a fresh snapshot, so nothing is left suspended.
 - **Priority classes are coarse.** On machines with many idle cores, a throttled program may not visibly slow down, because there is capacity for everyone. That is the intended behaviour.
-- **Controller traffic is not encrypted.**
 - **Builds are not code-signed.**
 
 ## Code signing
@@ -788,7 +787,7 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 - Only builds produced by this repository's [release workflow](.github/workflows/release.yml), from a version tag on `main`, are submitted for signing. Nothing built on a personal machine is ever signed.
 - Committer and reviewer: the repository owner. Signing approver: the repository owner.
 - Signed files are `ThreadHaulDaemon.exe`, `ThreadHaulController.exe` and the `.msi`. They contain only code from this repository and its declared third-party dependencies (see [License](#license)).
-- Privacy: ThreadHaul sends no data anywhere unless you configure it to, through the controller link, the alert webhook or the metrics endpoint.
+- Privacy: ThreadHaul sends no data anywhere unless you configure it to, through the controller link, the alert webhook or the metrics endpoint. See the [privacy policy](PRIVACY.md).
 
 Until signing is approved, releases are published unsigned and say so in their release notes. Windows SmartScreen may then warn on first run.
 
