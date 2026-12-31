@@ -36,6 +36,8 @@ Everything is visible and controllable from a built-in **web dashboard**, record
 - [Development](#development)
 - [Troubleshooting](#troubleshooting)
 - [Known limitations](#known-limitations)
+- [Code signing](#code-signing)
+- [Privacy](#privacy)
 - [Contributing](#contributing)
 - [License](#license)
 
@@ -136,17 +138,24 @@ Auto-protect only lowers priority; it never suspends anything.
 
 ## Quick start
 
-**From a release (no compiler needed):**
+**With winget** (Windows 10, version 1809 or later, x64). In an **Administrator PowerShell**:
 
-1. Download `ThreadHaul-<version>-win-x64.zip` from the [Releases](https://github.com/Hikunokyojin/ThreadHaul-Daemon/releases) page and extract it.
+```powershell
+winget install Hikunokyojin.ThreadHaul
+& "C:\Program Files\ThreadHaulDaemon\ThreadHaulDaemon.exe" dashboard
+```
+
+The service is now running, starts with Windows, and auto-protect is active. The dashboard opens in your browser. On Linux, see [Linux](#linux).
+
+**From the release zip:**
+
+1. Download `ThreadHaul-v<version>-win-x64.zip` from the [Releases](https://github.com/Hikunokyojin/ThreadHaul-Daemon/releases) page and extract it.
 2. In an **Administrator PowerShell** inside the extracted folder:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1
    & "C:\Program Files\ThreadHaulDaemon\ThreadHaulDaemon.exe" dashboard
    ```
-
-The service is now running, starts with Windows, and auto-protect is active. The dashboard opens in your browser.
 
 **From source:**
 
@@ -198,25 +207,25 @@ cmake --install out\build --config Release --prefix out\package   # release layo
 
 ## Installation
 
-**winget.** Once the package is listed:
+**winget (recommended).**
 
 ```powershell
 winget install Hikunokyojin.ThreadHaul
 ```
 
-`winget upgrade Hikunokyojin.ThreadHaul` installs newer releases and keeps your configuration. Maintainers generate the manifests for a release with `scripts\winget-manifest.ps1 -Version <x.y.z>`. The script checks the MSI against the release's SHA-256 file and runs `winget validate`.
+`winget upgrade Hikunokyojin.ThreadHaul` installs newer releases and keeps your configuration.
 
-**MSI installer.** Download `ThreadHaul-<version>-win-x64.msi` from the [latest release](https://github.com/Hikunokyojin/ThreadHaul-Daemon/releases/latest) and run it, or install silently:
+**MSI installer.** Download `ThreadHaul-v<version>-win-x64.msi` from the [latest release](https://github.com/Hikunokyojin/ThreadHaul-Daemon/releases/latest) and run it, or install silently:
 
 ```powershell
-msiexec /i ThreadHaul-2.3.0-win-x64.msi /qn
+msiexec /i ThreadHaul-v2.3.0-win-x64.msi /qn
 ```
 
 The MSI sets up the same things as `install.ps1`:
 - **Programs and service.** It installs to `C:\Program Files\ThreadHaulDaemon` (added to the system `PATH`) and creates the `ThreadHaulDaemon` service: automatic start, restart on failure, and only `SeDebugPrivilege` and `SeChangeNotifyPrivilege`.
 - **Configuration.** It creates `C:\ProgramData\ThreadHaulDaemon\config.json` from the example only if none exists, and locks it and the logs to SYSTEM and Administrators. It also registers the Event Log source and starts the service.
 - **Upgrades.** Installing a newer MSI keeps your configuration.
-- **Uninstalling** (Settings → Apps, or `msiexec /x`) stops the service, which restores every managed process, then removes it. Your configuration and logs are kept.
+- **Uninstalling** (Settings → Apps, `winget uninstall Hikunokyojin.ThreadHaul`, or `msiexec /x`) stops the service, which restores every managed process, then removes it. Your configuration and logs are kept.
 
 To build the MSI yourself, run `build.cmd`, then `powershell -ExecutionPolicy Bypass -File .\scripts\build-msi.ps1`. It uses the WiX toolset pinned in `dotnet-tools.json`, so it needs the .NET SDK.
 
@@ -733,12 +742,13 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 │  ├─ common/        encrypted channel, UTF-8, socket and Win32-compatibility helpers
 │  ├─ platform/linux/  /proc telemetry, Linux actions, control socket, signals, alerts
 │  └─ controller/    central controller for multi-server deployments
-├─ web/dashboard/    dashboard front end (HTML/CSS/JS, no build step, no external libraries)
+├─ web/              dashboard and fleet front ends (HTML/CSS/JS, no build step, no external libraries)
 ├─ tests/            unit tests (state machine, telemetry and policies, configuration and logging)
 ├─ tools/            test workloads (critical/batch simulators) and log_viewer.py
-├─ scripts/          install.ps1, uninstall.ps1
+├─ scripts/          install, uninstall, MSI build and winget manifest scripts
+├─ installer/        MSI definition (WiX)
 ├─ config/           config.example.json, config.linux.example.json
-├─ packaging/linux/  systemd unit
+├─ packaging/linux/  systemd unit and package scripts
 ├─ cmake/            Linux build
 ├─ third_party/      nlohmann/json (MIT)
 ├─ CMakeLists.txt, CMakePresets.json, build.cmd
@@ -747,17 +757,19 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## Development
 
-- **Tests.** Three suites with 231 checks cover:
+- **Tests.** The unit and robustness suites cover:
   - the state machine and its edge cases;
   - the CPU calculation in both normalisation modes;
   - threshold streaks, predictive thresholds and the auto-protect policy;
   - process discovery and crash detection against real processes;
   - safety classification;
-  - every configuration rule, role editing, the log schema and rotation.
+  - every configuration rule, role editing, the log schema and rotation;
+  - the encrypted channel, sessions and secrets, with fuzz tests of the parsers;
+  - the Linux engine and service.
 
   Run them with `build.cmd test` or `ctest --preset release`.
-- **CI.** Every push and pull request is built with both CMake and `build.cmd` on a Windows runner, all tests are run, and the PowerShell scripts, dashboard JavaScript and Python tool are checked.
-- **Releases.** Pushing a tag such as `v1.0.0` builds, tests and packages the binaries, dashboard, scripts and tools into `ThreadHaul-v1.0.0-win-x64.zip` with a SHA-256 checksum. The workflow publishes it as a GitHub Release, with notes taken from [CHANGELOG.md](CHANGELOG.md).
+- **CI.** Every push and pull request is built with both CMake and `build.cmd` on Windows and as packages on Linux, all tests are run, and the PowerShell scripts, dashboard JavaScript and Python tool are checked.
+- **Releases.** Pushing a tag such as `v1.0.0` builds, tests and packages a Windows zip and MSI and Linux `.deb` and `.rpm` files, each with a SHA-256 checksum. The workflow publishes them as a GitHub Release, with notes taken from [CHANGELOG.md](CHANGELOG.md).
 
 ## Troubleshooting
 
@@ -791,10 +803,9 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 Until signing is approved, releases are published unsigned and say so in their release notes. Windows SmartScreen may then warn on first run.
 
-**Maintainer setup.** Once the SignPath project is approved:
-1. In SignPath, create two artifact configurations in the project. Name them `executables` (a zip file containing `*.exe` PE files) and `msi` (an MSI file). Use one signing policy, for example `release-signing`, linked to the GitHub trusted build system.
-2. In the GitHub repository settings, add the secret `SIGNPATH_API_TOKEN`. Add the variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG` and `SIGNPATH_POLICY_SLUG`.
-3. Push a version tag. The release workflow signs the executables, builds the MSI from them, signs the MSI, checks every signature, and publishes.
+## Privacy
+
+ThreadHaul keeps its data on the computer where it runs and sends nothing to the project. The [privacy policy](PRIVACY.md) lists what is recorded, what the optional features send, and how to delete it.
 
 ## Contributing
 
