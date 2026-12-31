@@ -38,10 +38,22 @@ Thanks for your interest in improving ThreadHaul. Bug reports, ideas and pull re
 | `src/logging` | JSON Lines logger and Windows Event Log writer |
 | `src/service` | Service core: poll loop, control pipe, dashboard server, alerts, coordination, auto-protect |
 | `src/controller` | Central controller for multi-server deployments |
-| `web/dashboard` | Dashboard front end (no build step) |
+| `src/common`, `src/platform/linux` | Shared helpers; Linux platform layer |
+| `web` | Dashboard and fleet front ends (no build step) |
 | `tests` | Unit tests |
 | `tools` | Test workloads and the log viewer |
-| `scripts` | Installer and uninstaller |
+| `scripts`, `installer`, `packaging` | Install scripts, MSI definition, Linux packages |
+
+## Releasing (maintainers)
+
+1. Set the version in `CMakeLists.txt`, and move the **Unreleased** entries in `CHANGELOG.md` under a heading for it. The release notes come from that section.
+2. Push a tag such as `v2.3.0` on `main`. The release workflow builds, tests and publishes the packages.
+3. Run `scripts\winget-manifest.ps1 -Version <x.y.z>` and submit the generated manifests to [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs). The script checks the MSI against the release's SHA-256 file and runs `winget validate`.
+
+**Code signing setup.** Once the SignPath project is approved:
+1. In SignPath, create two artifact configurations in the project. Name them `executables` (a zip file containing `*.exe` PE files) and `msi` (an MSI file). Use one signing policy, for example `release-signing`, linked to the GitHub trusted build system.
+2. In the GitHub repository settings, add the secret `SIGNPATH_API_TOKEN`. Add the variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG` and `SIGNPATH_POLICY_SLUG`.
+3. Push a version tag. The release workflow signs the executables, builds the MSI from them, signs the MSI, checks every signature, and publishes.
 
 ## Reporting security issues
 
